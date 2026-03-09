@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DESAFIO DE PRECISÃO V3</title>
+    <style>
+        body { background: #000; color: #8b0000; font-family: sans-serif; text-align: center; margin: 0; overflow: hidden; touch-action: none; }
+        canvas { background: #050000; border: 2px solid #8b0000; display: block; margin: 10px auto; box-shadow: 0 0 20px #4a0000; }
+        .momo-overlay { position: fixed; z-index: 999; pointer-events: none; width: 180px; height: 180px; object-fit: cover; border: 2px solid red; }
+        #final-momo { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 10000; display: none; }
+        #final-momo img { width: 100%; height: 100%; object-fit: contain; }
+        @keyframes shake { 0% { transform: translate(8px, 8px); } 20% { transform: translate(-8px, -8px); } 100% { transform: translate(0, 0); } }
+        .shaking { animation: shake 0.04s infinite; }
+    </style>
+</head>
+<body>
+    <h3 id="status" style="margin: 10px;">NÍVEL 1: ASCENSÃO</h3>
+    <canvas id="gameCanvas" width="320" height="480"></canvas>
+    
+    <div id="final-momo"><img id="img-final" src=""></div>
+
+    <audio id="audioVozes" src="https://files.catbox.moe/kfjb47.mp3"></audio>
+    <audio id="audioGrito" src="https://files.catbox.moe/qlgeg8.mp3"></audio>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const vzn = document.getElementById('audioVozes');
+        const grito = document.getElementById('audioGrito');
+        const finalMomo = document.getElementById('final-momo');
+        const imgFinal = document.getElementById('img-final');
+        const statusTxt = document.getElementById('status');
+        
+        const imagensMomo = [
+            "https://i.postimg.cc/pTYBVRd0/images.jpg",
+            "https://i.postimg.cc/d1m9Qw1M/images-(1).jpg",
+            "https://i.postimg.cc/vBLv8bmp/images-(2).jpg",
+            "https://i.postimg.cc/rmC9yMp7/images-(3).jpg"
+        ];
+
+        let gameActive = true;
+        let fase = 1;
+        let canJump = false;
+        let player = { x: 150, y: 430, size: 15, dy: 0 };
+        const plataformasF1 = [{x:20,y:450,w:280},{x:100,y:370,w:120},{x:40,y:290,w:100},{x:180,y:210,w:80},{x:90,y:130,w:70},{x:145,y:60,w:40}];
+        const plataformasF2 = [{x:20,y:450,w:280},{x:160,y:380,w:100},{x:60,y:310,w:90},{x:180,y:240,w:80},{x:70,y:170,w:70},{x:140,y:90,w:50}];
+        let plataformasAtuais = plataformasF1;
+        const door = { x: 145, y: 10, w: 35, h: 45 };
+
+        function update() {
+            if (!gameActive) return;
+            player.dy += 0.45; player.y += player.dy;
+            if (player.y > 480) { fase = 1; plataformasAtuais = plataformasF1; statusTxt.innerText = "NÍVEL 1: ASCENSÃO"; player = { x: 150, y: 430, size: 15, dy: 0 }; }
+            canJump = false;
+            plataformasAtuais.forEach(p => {
+                if (player.x < p.x + p.w && player.x + player.size > p.x && player.y + player.size > p.y && player.y + player.size < p.y + 15 && player.dy >= 0) {
+                    player.y = p.y - player.size; player.dy = 0; canJump = true;
+                }
+            });
+            if (player.x < door.x + door.w && player.x + player.size > door.x && player.y < door.y + door.h && player.y + player.size > door.y) {
+                if (fase === 1) { fase = 2; plataformasAtuais = plataformasF2; player = { x: 150, y: 430, size: 15, dy: 0 }; statusTxt.innerText = "NÍVEL 2: O ABISMO"; }
+                else { iniciarSequenciaTerror(); }
+            }
+        }
+
+        window.addEventListener('touchstart', (e) => {
+            vzn.play(); vzn.pause(); grito.play(); grito.pause(); // Destrava áudio
+            if (canJump) player.dy = -11;
+            player.x = (e.touches[0].clientX < window.innerWidth / 2) ? player.x - 35 : player.x + 35;
+        });
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#222"; plataformasAtuais.forEach(p => ctx.fillRect(p.x, p.y, p.w, 10));
+            ctx.fillStyle = "#8b0000"; ctx.fillRect(door.x, door.y, door.w, door.h);
+            ctx.fillStyle = "red"; ctx.fillRect(player.x, player.y, player.size, player.size);
+            update(); if(gameActive) requestAnimationFrame(draw);
+        }
+
+        function iniciarSequenciaTerror() {
+            gameActive = false;
+            canvas.style.display = "none";
+            statusTxt.style.display = "none";
+            document.body.style.background = "#000";
+            vzn.volume = 1.0; vzn.play();
+
+            setTimeout(() => {
+                let count = 0;
+                let surtoInterval = setInterval(() => {
+                    if (count > 18) { 
+                        clearInterval(surtoInterval); 
+                        if(navigator.vibrate) navigator.vibrate(0);
+                        setTimeout(explosaoFinal, 1000); // 1 Segundo de silêncio
+                        return; 
+                    }
+                    grito.currentTime = 0; grito.volume = 0.8; grito.play();
+                    
+                    let img = document.createElement('img');
+                    img.src = imagensMomo[Math.floor(Math.random() * imagensMomo.length)];
+                    img.className = 'momo-overlay';
+                    img.style.top = Math.random() * 70 + "vh";
+                    img.style.left = Math.random() * 60 + "vw";
+                    document.body.appendChild(img);
+                    
+                    document.body.classList.add('shaking');
+                    if(navigator.vibrate) navigator.vibrate(150);
+                    count++;
+                }, 200);
+            }, 4000);
+        }
+
+        function explosaoFinal() {
+            document.body.innerHTML = "";
+            document.body.style.background = "#000";
+            imgFinal.src = imagensMomo[Math.floor(Math.random() * imagensMomo.length)];
+            
+            setTimeout(() => {
+                document.body.appendChild(finalMomo);
+                finalMomo.style.display = "block";
+                document.body.classList.add('shaking');
+                grito.volume = 1.0; grito.currentTime = 0; grito.play();
+                if(navigator.vibrate) navigator.vibrate([1000, 100, 1000, 100, 1000]);
+            }, 100);
+        }
+        draw();
+    </script>
+</body>
+</html>
